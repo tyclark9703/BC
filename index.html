@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Budget Challenge</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#64748b;--panel:#f8fafc;--line:#e2e8f0;--red:#dc2626;--amber:#fffbeb;--amberb:#fbbf24;--ink:#0f172a;--inkt:#fff;--green:#f0fdf4;--blue:#eff6ff;--orange:#fff7ed;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0b1120;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;--panel:#1e293b;--line:#334155;--amber:#3b2f0b;--ink:#e2e8f0;--inkt:#0f172a;--green:#052e16;--blue:#172554;--orange:#431407}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0b1120;--card:#111827;--text:#f1f5f9;--muted:#94a3b8;--panel:#1e293b;--line:#334155;--amber:#3b2f0b;--ink:#e2e8f0;--inkt:#0f172a;--green:#052e16;--blue:#172554;--orange:#431407}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:16px}
+#app{width:100%;max-width:390px;background:var(--card);border-radius:32px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+header{background:var(--red);color:#fff;padding:20px}
+header small{font-size:14px}
+#bal{font-size:36px;font-weight:700}
+main{padding:16px;min-height:600px}
+h2{margin:0 0 12px;font-size:18px}
+.box{background:var(--panel);padding:12px;border-radius:12px;margin-bottom:12px}
+select,input[type=text],input[type=number]{width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px;border-radius:10px;font-size:15px;margin-top:6px}
+input[type=range]{width:100%}
+label.chk{display:block;padding:6px 0}
+button.big{width:100%;background:var(--red);color:#fff;border:0;border-radius:12px;padding:12px;font-size:16px;cursor:pointer}
+.card{background:var(--amber);border:2px solid var(--amberb);padding:16px;border-radius:12px;margin-top:12px}
+.row{padding:12px;border-radius:12px;margin-bottom:8px}
+nav{display:flex;border-top:1px solid var(--line);background:var(--card)}
+nav button{flex:1;padding:8px 2px;font-size:11px;background:none;border:0;color:var(--text);cursor:pointer}
+nav button.on{color:var(--red);font-weight:700}
+#qr{display:flex;justify-content:center;background:#fff;padding:16px;border-radius:12px;margin:12px 0}
+.muted{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><small>Available Balance</small><div id="bal"></div><div id="status"></div></header>
+  <main id="main"></main>
+  <nav id="nav"></nav>
+</div>
+<script>
+var S={screen:'budget',salary:2040,housing:700,transport:80,phone:75,bills:120,food:300,gym:20,shopping:75,social:120,holiday:50,savings:200,netflix:true,spotify:true,prime:true,emergency:null};
+var salaryOpts=[["£20,000",1450],["£25,000",1750],["£30,000",2040],["£40,000",2600],["£50,000",3200]];
+var emergencies=[{name:'Broken Phone',amount:-250,icon:'📱'},{name:'Car Repair',amount:-600,icon:'🚗'},{name:'Emergency Dentist',amount:-350,icon:'🦷'},{name:'Vet Bill',amount:-450,icon:'🐶'},{name:'Family Gift',amount:200,icon:'🎁'},{name:'Overtime Bonus',amount:150,icon:'💰'}];
+var tabs=[['budget','🏠','Home'],['lifestyle','⭐','Lifestyle'],['savings','💰','Save'],['alerts','🚨','Alerts'],['insights','📊','Insights'],['share','📲','Share']];
+
+function money(n){return (n<0?'-':'')+'£'+Math.abs(n).toLocaleString('en-GB')}
+function subs(){return (S.netflix?12:0)+(S.spotify?12:0)+(S.prime?9:0)}
+function spent(){return S.housing+S.transport+S.phone+S.bills+S.food+S.gym+S.shopping+S.social+S.holiday+S.savings+subs()}
+function balance(){return S.salary-spent()+(S.emergency?S.emergency.amount:0)}
+function header(){
+  var b=balance();
+  document.getElementById('bal').textContent=money(b);
+  document.getElementById('status').textContent=b>400?'🟢 Thriving':b>100?'🟠 Surviving':'🔴 Struggling';
+}
+function sel(k,opts){
+  return '<select data-k="'+k+'">'+opts.map(function(o){return '<option value="'+o[1]+'"'+(S[k]===o[1]?' selected':'')+'>'+o[0]+'</option>'}).join('')+'</select>';
+}
+function box(label,k,opts){return '<div class="box">'+label+sel(k,opts)+'</div>'}
+function slider(label,k,max){
+  return '<div class="box">'+label+' <b id="v-'+k+'">£'+S[k]+'</b><input type="range" data-k="'+k+'" min="0" max="'+max+'" value="'+S[k]+'"></div>';
+}
+function chk(k,label){return '<label class="chk"><input type="checkbox" data-k="'+k+'"'+(S[k]?' checked':'')+'> '+label+'</label>'}
+
+function view(){
+  var s=S.screen;
+  if(s==='budget') return '<h2>💷 Salary Challenge</h2>'+
+    '<div class="box">Monthly take-home (£)<input type="number" inputmode="numeric" min="0" step="10" data-k="salary" value="'+S.salary+'"></div>'+
+    box('🏠 Housing','housing',[['Live at Home £300',300],['House Share £700',700],['Own Flat £1000',1000]])+
+    box('🚗 Transport','transport',[['Walk',0],['Bus £80',80],['Car £350',350]])+
+    box('📱 Phone','phone',[['SIM £15',15],['Contract £75',75],['Premium £110',110]]);
+  if(s==='lifestyle') return '<h2>⭐ Lifestyle Choices</h2>'+
+    box('🏋️ Gym','gym',[['No Gym',0],['Budget £20',20],['Premium £60',60]])+
+    '<div class="box">'+chk('netflix','Netflix £12')+chk('spotify','Spotify £12')+chk('prime','Prime £9')+'</div>'+
+    slider('🛍️ Shopping','shopping',200)+slider('🍹 Social','social',250)+slider('✈️ Holidays','holiday',200);
+  if(s==='savings') return '<h2>💰 Savings Pot</h2>'+slider('Emergency Fund','savings',500)+
+    '<div class="box" style="background:var(--green)">Goal: save enough to survive an emergency card.</div>';
+  if(s==='alerts'){
+    var e=S.emergency;
+    return '<h2>🚨 Life Happens</h2><button class="big" id="draw">Draw Emergency Card</button>'+
+      (e?'<div class="card"><div style="font-size:32px">'+e.icon+'</div><b>'+e.name+'</b><div style="font-size:24px">'+(e.amount>0?'+':'')+money(e.amount)+'</div></div>'+
+      '<button class="big" id="clear" style="margin-top:12px;background:var(--muted)">Clear card</button>':'');
+  }
+  if(s==='insights') return '<h2>📊 Insights</h2>'+
+    '<div class="row" style="background:var(--blue)">Income '+money(S.salary)+'</div>'+
+    '<div class="row" style="background:var(--orange)">Spent '+money(spent())+'</div>'+
+    (S.emergency?'<div class="row" style="background:var(--amber)">Emergency '+money(S.emergency.amount)+'</div>':'')+
+    '<div class="row" style="background:var(--green)">Balance '+money(balance())+'</div>'+
+    '<div class="row" style="background:var(--ink);color:var(--inkt)">Question: What would you cut first if your emergency happened tomorrow?</div>';
+  if(s==='share') return '<h2>📲 Share via QR</h2><p class="muted">Scan with a phone camera to open this app. If the code points to the wrong address, paste the app’s share link below and press Update.</p>'+
+    '<div id="qr"></div><input type="text" id="url"><button class="big" id="upd" style="margin-top:10px">Update QR code</button>';
+}
+
+function drawQR(text){
+  var el=document.getElementById('qr'); if(!el) return;
+  el.innerHTML='';
+  try{ new QRCode(el,{text:text,width:200,height:200,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M}); }
+  catch(err){ el.textContent='QR could not be drawn.'; }
+}
+
+function render(){
+  var m=document.getElementById('main');
+  m.innerHTML=view();
+  document.getElementById('nav').innerHTML=tabs.map(function(t){
+    return '<button data-s="'+t[0]+'" class="'+(S.screen===t[0]?'on':'')+'">'+t[1]+'<div>'+t[2]+'</div></button>';
+  }).join('');
+  header();
+  if(S.screen==='share'){
+    var u=document.getElementById('url'); u.value=location.href;
+    drawQR(u.value);
+    document.getElementById('upd').onclick=function(){drawQR(u.value.trim()||location.href)};
+  }
+  var d=document.getElementById('draw');
+  if(d) d.onclick=function(){S.emergency=emergencies[Math.floor(Math.random()*emergencies.length)];render()};
+  var c=document.getElementById('clear');
+  if(c) c.onclick=function(){S.emergency=null;render()};
+}
+
+document.getElementById('nav').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  S.screen=b.dataset.s; render();
+});
+document.getElementById('main').addEventListener('input',function(e){
+  var k=e.target.dataset.k; if(!k) return;
+  S[k]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value);
+  var v=document.getElementById('v-'+k); if(v) v.textContent='£'+S[k];
+  header();
+});
+render();
+</script>
+</body>
+</html>
